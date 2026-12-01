@@ -398,6 +398,13 @@ const FAQS_TANGARA = [
   { id: "cataratas", label: "🎒 Qué llevar a Cataratas", pregunta: "¿Qué tengo que llevar para visitar las Cataratas?" },
 ];
 
+function codigoReferidoColab(c) {
+  if (!c) return "IEX-001";
+  if (c.codigo) return c.codigo;
+  const slug = String(c.id || c.nombre || "COL").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  return `IEX-${slug}`;
+}
+
 function normalizarTxt(s) {
   return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
@@ -1959,6 +1966,7 @@ export default function App() {
   const swipeTabRef = useRef({ x: 0, y: 0, ignorar: false });
   const [colabCat, setColabCat] = useState("hoteles");
   const [colabFotoActiva, setColabFotoActiva] = useState({});
+  const [paseColab, setPaseColab] = useState(null);
   const [agendaCat, setAgendaCat] = useState("todos");
   const [diaClimaTip, setDiaClimaTip] = useState(null);
   const [busquedaColab, setBusquedaColab] = useState("");
@@ -2777,6 +2785,24 @@ export default function App() {
         .chip { background: rgba(16,185,129,.15); color: #6ee7b7; font-size: .85rem; font-weight: 600; border-radius: 999px; padding: 4px 12px; }
         .colab-botones { display: flex; flex-wrap: wrap; gap: 10px; }
         .colab-botones .btn-whatsapp, .colab-botones .btn-link { width: auto; flex: 1 1 150px; }
+        .btn-pase { width: auto; flex: 1 1 140px; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.15); color: #fde68a; font-weight: 700; font-size: .92rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform .12s, background .15s; }
+        .btn-pase:active { transform: scale(.98); }
+        .app.claro .btn-pase { background: rgba(245,158,11,.14); border-color: rgba(217,119,6,.45); color: #92400e; }
+        .pase-capa { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .pase-caja { width: min(100%, 400px); background: #141417; color: #f4f4f5; border: 2px dashed rgba(52,211,153,.55); border-radius: 22px; padding: 22px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.6); }
+        .app.claro .pase-caja { background: #ffffff; color: #0f172a; border-color: #059669; }
+        .pase-sello { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(16,185,129,.16); color: #34d399; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+        .app.claro .pase-sello { background: #d1fae5; color: #065f46; }
+        .pase-caja h3 { margin: 4px 0 4px; font-family: Georgia, serif; font-size: 1.45rem; }
+        .pase-cat { font-size: .85rem; color: var(--suave); margin-bottom: 12px; display: block; }
+        .pase-beneficio { background: rgba(251,191,36,.15); border: 1px solid rgba(251,191,36,.35); border-radius: 12px; padding: 10px 12px; color: #fde68a; font-weight: 700; font-size: .95rem; margin-bottom: 14px; }
+        .app.claro .pase-beneficio { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+        .pase-codigo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: .08em; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); margin: 0 auto 14px; display: inline-block; }
+        .app.claro .pase-codigo { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }
+        .pase-datos { text-align: left; font-size: .9rem; display: grid; gap: 6px; padding: 12px 0; border-top: 1px dashed rgba(255,255,255,.15); border-bottom: 1px dashed rgba(255,255,255,.15); margin-bottom: 14px; }
+        .app.claro .pase-datos { border-color: #cbd5e1; }
+        .pase-ayuda { font-size: .8rem; color: var(--suave); margin: 0 0 14px; line-height: 1.4; }
+        .pase-cerrar { width: 100%; min-height: 44px; border-radius: 12px; border: none; background: #10b981; color: #052e16; font-weight: 800; font-size: .95rem; cursor: pointer; }
         .firma { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 40px; }
         .firma-logo { height: 40px; width: auto; display: block; }
         .firma span { font-family: 'Caveat', 'Segoe Script', 'Bradley Hand', cursive; font-size: 1.6rem; color: var(--tinta); opacity: .85; }
@@ -4039,9 +4065,12 @@ export default function App() {
                         <div className="chips">{c.servicios.map((sv) => <span key={sv} className="chip">{sv}</span>)}</div>
                         <div className="colab-botones">
                           <a className="btn-whatsapp" target="_blank" rel="noopener noreferrer"
-                            href={`https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Hola!${primerNombre ? ` Soy ${primerNombre},` : ""} los contacto desde la web de ${GUIA.nombre}. Quiero consultar disponibilidad en ${c.nombre} para ${personas} ${personas === 1 ? "persona" : "personas"} y una estadía de ${dias} ${dias === 1 ? "día" : "días"}.`)}`}>
+                            href={`https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Hola!${primerNombre ? ` Soy ${primerNombre},` : ""} los contacto desde Iguazú Explora (${GUIA.nombre}). Código de referencia: ${codigoReferidoColab(c)}. Quiero consultar disponibilidad en ${c.nombre} para ${personas} ${personas === 1 ? "persona" : "personas"} y una estadía de ${dias} ${dias === 1 ? "día" : "días"}.${c.promo ? ` Vi el beneficio: ${c.promo}.` : ""}`)}`}>
                             Consultar disponibilidad
                           </a>
+                          <button type="button" className="btn-pase" onClick={() => setPaseColab(c)}>
+                            🎟️ Mostrar pase
+                          </button>
                           <a className="btn-link" target="_blank" rel="noopener noreferrer"
                             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.mapa)}`}>
                             Ver ubicación
@@ -4217,6 +4246,27 @@ export default function App() {
           </div>
         </div>
       )}
+      {paseColab && (
+        <div className="pase-capa" role="dialog" aria-modal="true" aria-label={`Pase Iguazú Explora para ${paseColab.nombre}`} onClick={() => setPaseColab(null)}>
+          <div className="pase-caja" onClick={(e) => e.stopPropagation()}>
+            <span className="pase-sello">Iguazú Explora · Pase de Referido</span>
+            <h3>{paseColab.nombre}</h3>
+            <span className="pase-cat">{paseColab.categoria}</span>
+            <div className="pase-beneficio">
+              {paseColab.promo ? `🎁 ${paseColab.promo}` : "✨ Visitante referido desde Iguazú Explora"}
+            </div>
+            <div className="pase-codigo">{codigoReferidoColab(paseColab)}</div>
+            <div className="pase-datos">
+              <div><strong>Viajero:</strong> {nombreTurista?.trim() || "Visitante"}</div>
+              <div><strong>Grupo:</strong> {personas} {personas === 1 ? "persona" : "personas"} · {dias} {dias === 1 ? "día" : "días"}</div>
+              <div><strong>Fecha:</strong> {new Date().toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" })}</div>
+            </div>
+            <p className="pase-ayuda">Mostrá esta pantalla en recepción o en caja para registrar tu visita desde Iguazú Explora.</p>
+            <button type="button" className="pase-cerrar" onClick={() => setPaseColab(null)}>Cerrar pase</button>
+          </div>
+        </div>
+      )}
+
       {bienvenidaVista && (
         <BarraInferior
           pestana={pestana}
