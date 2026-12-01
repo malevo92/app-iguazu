@@ -384,6 +384,9 @@ const MAPAS = [
 // ---------- PREGUNTAS FRECUENTES DEL CHAT CON CAPITÁN TANGARÁ ----------
 const FAQS_TANGARA = [
   { id: "clima", label: "🌤️ Plan según el clima", pregunta: "¿Qué me recomendás hacer según el clima de estos días?" },
+  { id: "plan", label: "🧭 Armar mi itinerario", pregunta: "¿Qué me recomendás hacer según mis días de estadía?" },
+  { id: "precios", label: "🎟️ Precios de entradas", pregunta: "¿Cuánto salen las entradas a los parques?" },
+  { id: "agenda", label: "🗓️ Eventos y agenda", pregunta: "¿Qué eventos hay en la agenda cultural?" },
   { id: "cenar", label: "🍽️ ¿Qué puedo cenar hoy?", pregunta: "¿Qué puedo cenar hoy?" },
   { id: "centro", label: "🌙 Salida en el centro", pregunta: "¿Qué me recomendás para una salida en el centro de Puerto Iguazú?" },
   { id: "lluvia", label: "☔ ¿Qué hacer con lluvia?", pregunta: "¿Qué puedo hacer hoy si llueve?" },
@@ -441,72 +444,237 @@ function consejoClimaInteligente(clima, dias, primerNombre, conChicos, conMayore
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+const ALIAS_ATRACTIVOS = [
+  { tipo: "atractivo", id: 1, keys: ["cataratas argentinas", "lado argentino", "parque nacional iguazu", "garganta del diablo", "circuito superior", "circuito inferior", "tren ecologico"] },
+  { tipo: "atractivo", id: 2, keys: ["cataratas brasilenas", "cataratas brasil", "lado brasil", "lado brasileno", "salto floriano", "parque nacional do iguacu"] },
+  { tipo: "atractivo", id: 3, keys: ["parque das aves", "parque de las aves", "tucanes", "guacamayos", "aviario", "pajaros"] },
+  { tipo: "atractivo", id: 4, keys: ["itaipu", "represa", "hidroelectrica", "vertedero"] },
+  { tipo: "atractivo", id: 5, keys: ["wanda", "minas de wanda", "piedras semipreciosas", "amatista", "agata", "cuarzo"] },
+  { tipo: "atractivo", id: 6, keys: ["ciudad del este", "cde", "compras", "tiendas de electronica", "comprar electronica", "perfume", "puente de la amistad", "paraguay compras"] },
+  { tipo: "atractivo", id: 7, keys: ["hito tres fronteras", "hito", "tres fronteras", "aguas danzantes", "confluencia"] },
+  { tipo: "atractivo", id: 8, keys: ["guiraoga", "guira oga", "centro de rescate", "fauna silvestre"] },
+  { tipo: "atractivo", id: 9, keys: ["aripuca", "la aripuca", "troncos", "trampa guarani"] },
+  { tipo: "atractivo", id: 10, keys: ["san ignacio", "ruinas", "jesuit", "misiones jesuiticas"] },
+  { tipo: "atractivo", id: 11, keys: ["templo budista", "chen tien", "buda", "budista"] },
+  { tipo: "atractivo", id: 12, keys: ["saltos del monday", "monday", "cascada paraguay", "presidente franco"] },
+  { tipo: "combo", id: "gran-aventura", keys: ["gran aventura", "paseo nautico", "gomon", "lancha argentina", "selva 4x4"] },
+  { tipo: "combo", id: "macuco-safari", keys: ["macuco", "macuco safari", "lancha brasil"] },
+  { tipo: "combo", id: "helisul", keys: ["helisul", "helicoptero", "sobrevuelo"] },
+  { tipo: "combo", id: "aquafoz", keys: ["aquafoz", "acuario", "peces", "tunel de vidrio"] },
+  { tipo: "combo", id: "dreamland", keys: ["dreamland", "museo de cera", "cera"] },
+  { tipo: "aventura", id: "av-bici", keys: ["bici", "bicicleta", "ciclismo"] },
+  { tipo: "aventura", id: "av-kayak", keys: ["kayak", "remo", "remar"] },
+  { tipo: "aventura", id: "av-aves", keys: ["bird watching", "observacion de aves", "avistaje"] },
+  { tipo: "aventura", id: "av-sunset", keys: ["sunset en la selva", "atardecer en la selva"] },
+];
+
+function buscarItemPorPregunta(q) {
+  const todos = [
+    ...ATRACTIVOS.map((a) => ({ ...a, _tipo: "atractivo" })),
+    ...COMBOS.map((c) => ({ ...c, _tipo: "combo" })),
+    ...AVENTURA.map((v) => ({ ...v, _tipo: "aventura", pais: "Argentina" })),
+  ];
+  let mejor = null;
+  let mejorPuntaje = 0;
+
+  for (const item of todos) {
+    let puntaje = 0;
+    const nomNorm = normalizarTxt(item.nombre);
+    if (q.includes(nomNorm)) puntaje += 12;
+    for (const palabra of nomNorm.split(/\s+/)) {
+      if (palabra.length >= 4 && q.includes(palabra)) puntaje += 3;
+    }
+    const alias = ALIAS_ATRACTIVOS.find((al) => al.tipo === item._tipo && al.id === item.id);
+    if (alias) {
+      for (const k of alias.keys) {
+        if (q.includes(k)) puntaje += 8 + Math.min(4, k.split(" ").length);
+      }
+    }
+    if (puntaje > mejorPuntaje) {
+      mejorPuntaje = puntaje;
+      mejor = item;
+    }
+  }
+  return mejorPuntaje >= 6 ? mejor : null;
+}
+
 function responderTangara(pregunta, ctx) {
   const q = normalizarTxt(pregunta);
-  const { primerNombre, personas, dias, movilidad, clima } = ctx;
+  const { primerNombre, personas = 2, dias = 3, movilidad, clima, divisa = "ARS", carrito = [], conChicos, conMayores } = ctx;
   const pref = primerNombre ? `${primerNombre}, ` : "";
   const restColabs = COLABORADORES.filter((c) => c.tipo === "restaurantes");
+  const pidePrecio = /(precio|entrada|sale|cuesta|costo|valor|tarifa|boleteria|gratis|arancel|cuanto sale|cuanto cuesta|cuanto vale)/.test(q);
+  const pideHorario = /(horario|hora|abre|abren|cierra|cierran|duracion|cuanto dura|tiempo|horas)/.test(q);
+  const pideLlevar = /(llevar|mochila|ropa|calzado|repelente|piloto|requisito|edad minima|embarazada)/.test(q);
+  const pideAccesible = /(accesib|silla|rueda|mayor|abuelo|anciano|movilidad reducida|caminar poco|cochecito|rampa)/.test(q);
 
-  if (/(accesib|silla|rueda|mayor|abuelo|anciano|movilidad reducida|caminar poco)/.test(q)) {
-    return `${pref}en la pestaña Destinos tenés el bloque "♿ Turismo Accesible" con todas las opciones recomendadas: Cataratas Argentinas (tren ecológico y pasarelas con rampas), Cataratas Brasileñas (bus adaptado y ascensor panorámico), Parque das Aves (sendero plano), Represa de Itaipú (en bus), Hito Tres Fronteras, GüiráOga, La Aripuca y Templo Budista.`;
+  // 1. Saludo / ayuda general
+  if (/^(hola|buenas|buen dia|buenas tardes|buenas noches|hey|que tal|que podes|ayuda|como funciona)/.test(q.trim()) && q.length < 45) {
+    return `¡Hola${primerNombre ? ` ${primerNombre}` : ""}! 🦜 Puedo ayudarte con precios de entradas, horarios, duración de paseos, qué hacer en Argentina, Brasil o Paraguay, recomendaciones según tus ${dias} días y el clima en vivo, gastronomía, eventos de la Agenda y requisitos de frontera. ¿Sobre qué paseo o duda querés consultar?`;
   }
 
-  if (/(cenar|comer|almorzar|restaurante|parrilla|pizza|comida|gastronomia)/.test(q)) {
+  // 2. Comparativa Argentina vs Brasil
+  if (/(diferencia|compar|cual conviene|argentina o brasil|brasil o argentina|lado argentino o brasil)/.test(q)) {
+    const arg = ATRACTIVOS.find((a) => a.id === 1);
+    const br = ATRACTIVOS.find((a) => a.id === 2);
+    return `${pref}son experiencias distintas que se complementan perfecto: • **${arg.nombre}** (${arg.horas} hs · ${textoEntrada(arg.entrada, divisa)}): es día completo, caminás por pasarelas bien cerca de los saltos y llegás en tren a la Garganta del Diablo. • **${br.nombre}** (${br.horas} hs · ${textoEntrada(br.entrada, divisa)}): es medio día con la vista panorámica frontal de todos los saltos y el Salto Floriano, ideal para combinar con Parque das Aves (${textoEntrada(ATRACTIVOS.find((a) => a.id === 3).entrada, divisa)}).`;
+  }
+
+  // 3. Consulta por un paseo / atractivo / combo / aventura puntual
+  const item = buscarItemPorPregunta(q);
+  const esPreguntaGeneralDePackingCataratas = /(llevar|mochila|ropa|calzado|repelente|piloto)/.test(q) && q.includes("cataratas") && !q.includes("argentin") && !q.includes("brasil");
+  if (item && !esPreguntaGeneralDePackingCataratas) {
+    if (pidePrecio && item._tipo !== "aventura") {
+      const oficial = textoOficial(item.entrada);
+      const valor = textoEntrada(item.entrada, divisa);
+      const dur = item.duracion || (item.horas ? `${item.horas} hs aprox.` : "");
+      return `${pref}la entrada de **${item.nombre}** (${item.pais}) está en **${valor}**${oficial ? ` (${oficial})` : ""}. ${item.horario ? `Horario: ${item.horario}${dur ? ` (${dur})` : ""}. ` : ""}La entrada se abona aparte en boletería o web oficial; la seña del 50% aplica solo a traslados y guías.`;
+    }
+    if (pideHorario) {
+      const dur = item.duracion || (item.horas ? `${item.horas} hs aprox.` : "a medida");
+      return `${pref}**${item.nombre}** (${item.lugar || item.pais}) tiene horario de **${item.horario || "consultar según fecha"}** y te lleva unas **${dur}**. ${item.entrada ? `Referencia de entrada: ${textoEntrada(item.entrada, divisa)}.` : ""}`;
+    }
+    if (pideLlevar) {
+      const lista = item.llevar || item.requisitos || [];
+      if (lista.length) {
+        return `${pref}para **${item.nombre}** te conviene llevar/tener en cuenta: ${lista.join(", ")}.`;
+      }
+    }
+    if (pideAccesible && item.accesible) {
+      return `${pref}sobre accesibilidad en **${item.nombre}**: ${item.accesible}`;
+    }
+    if (item._tipo === "aventura") {
+      return `${pref}**${item.nombre}** es una salida privada de Turismo Aventura: ${item.desc} Podés tocar «Quiero saber más» en la pestaña Destinos para consultar disponibilidad para ${personas} ${personas === 1 ? "persona" : "personas"}.`;
+    }
+    const precioTxt = item.entrada ? textoEntrada(item.entrada, divisa) : "consultar";
+    const durTxt = item.duracion || `${item.horas} hs`;
+    const ubi = item.lugar && item.lugar !== item.pais ? `${item.lugar}, ${item.pais}` : item.pais;
+    return `${pref}**${item.nombre}** (${ubi}): ${item.resumen || item.desc} ⏱️ Duración: ${durTxt} · 🕒 ${item.horario} · 🎟️ ${precioTxt}.${item.accesible ? ` ♿ ${item.accesible}` : ""}`;
+  }
+
+  // 4. Lista general de precios / entradas
+  if (pidePrecio && /(todos|parques|entradas|paseos|atractivos|cuanto salen)/.test(q)) {
+    const principales = [1, 2, 3, 4, 5, 8, 9, 12]
+      .map((id) => ATRACTIVOS.find((a) => a.id === id))
+      .filter(Boolean)
+      .map((a) => `• ${a.nombre}: ${textoEntrada(a.entrada, divisa)}`)
+      .join(" | ");
+    return `${pref}acá tenés los valores de referencia en **${divisa}** (podés cambiar la moneda en Destinos): ${principales}. Recordá que Ciudad del Este, Hito Tres Fronteras y Templo Budista son de entrada gratuita.`;
+  }
+
+  // 5. Agenda Cultural / eventos próximos
+  if (/(agenda|evento|eventos|feria|musica|recital|show|maraton|que hay hoy|este finde|esta semana|cultural)/.test(q)) {
+    const hoyISO = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    const vigentes = AGENDA_CULTURAL.filter((ev) => (ev.fechaFin || ev.fecha) >= hoyISO).slice(0, 4);
+    if (vigentes.length) {
+      const lista = vigentes.map((ev) => `• **${ev.titulo}** (${ev.fecha}, ${ev.lugar} · ${ev.entrada || "Consultar"})`).join(" ");
+      return `${pref}en la pestaña **Agenda** tenés estos eventos próximos en la región: ${lista}`;
+    }
+    return `${pref}podés ver todos los eventos, ferias y shows actualizados en la pestaña **Agenda** de la barra inferior.`;
+  }
+
+  // 6. Qué hacer en un país puntual (Argentina / Brasil / Paraguay)
+  if (/(que hacer|paseos|lugares|visitar|atractivos)/.test(q) && /(brasil|foz|argentina|iguazu|paraguay|ciudad del este)/.test(q)) {
+    const paisBuscado = /(brasil|foz)/.test(q) ? "Brasil" : /(paraguay|ciudad del este)/.test(q) ? "Paraguay" : "Argentina";
+    const itemsPais = ATRACTIVOS.filter((a) => a.pais === paisBuscado);
+    const combosPais = COMBOS.filter((c) => c.pais === paisBuscado);
+    const resumenItems = itemsPais.map((a) => `• ${a.nombre} (${a.horas} hs, ${textoEntrada(a.entrada, divisa)})`).join(" ");
+    const resumenCombos = combosPais.length ? ` Adicionales en ${paisBuscado}: ${combosPais.map((c) => c.nombre).join(", ")}.` : "";
+    return `${pref}en **${paisBuscado}** tenés para armar tu día: ${resumenItems}.${resumenCombos} Recordá que en Destinos armamos 1 país por día para aprovechar mejor los cruces.`;
+  }
+
+  // 7. Itinerario / qué hacer en X días / qué me recomendás
+  if (/(itinerario|plan|planes|ruta|recorrido|que hago|que hacer|recomendas|mis dias|estadia|mi viaje|carrito)/.test(q) && !/(lluvia|llueve|cenar|comer)/.test(q)) {
+    if (carrito.length > 0 && /(carrito|mi viaje|agregue|elegi)/.test(q)) {
+      const totalHs = carrito.reduce((s, x) => s + (x.horas || 0), 0);
+      return `${pref}en tu carrito ya tenés **${carrito.length}** ${carrito.length === 1 ? "actividad" : "actividades"} (${totalHs} hs totales): ${carrito.map((c) => c.nombre).join(", ")}. Podés seguir sumando o tocar "Confirmar y Reservar por WhatsApp" en Destinos.`;
+    }
+    const planSugerido = dias <= 2 ? PLANES[0] : dias === 3 ? PLANES[1] : PLANES[2];
+    const detalleDias = planSugerido.dias.map((d, idx) => {
+      const noms = [
+        ...d.principales.map((id) => ATRACTIVOS.find((a) => a.id === id)?.nombre),
+        ...d.combos.map((id) => COMBOS.find((c) => c.id === id)?.nombre || ATRACTIVOS.find((a) => a.id === id)?.nombre),
+      ].filter(Boolean);
+      return `Día ${idx + 1}: ${noms.join(" + ")}`;
+    }).join(" · ");
+    let extra = "";
+    if (conMayores) extra += " Como viajan con adultos mayores o movilidad reducida, priorizá las opciones con ♿ en Destinos.";
+    else if (conChicos) extra += " Con chicos, Parque das Aves y AquaFoz son un golazo.";
+    return `${pref}para tu estadía de **${dias} ${dias === 1 ? "día" : "días"}** (${personas} ${personas === 1 ? "persona" : "personas"}), el plan **${planSugerido.nombre}** es una gran base: ${detalleDias}. Podés cargarlo con un toque en Destinos y ajustarlo a tu gusto.${extra}`;
+  }
+
+  // 8. Accesibilidad
+  if (pideAccesible) {
+    const acc = ATRACTIVOS.filter((a) => a.accesible).map((a) => `• ${a.nombre}`).join(", ");
+    return `${pref}en la pestaña Destinos tenés el bloque "♿ Turismo Accesible" con estas opciones recomendadas: ${acc}. Todas cuentan con senderos planos, rampas, tren o bus adaptado.`;
+  }
+
+  // 9. Gastronomía / restaurantes / bares / café
+  if (/(cenar|comer|almorzar|restaurante|parrilla|pizza|comida|gastronomia|pescado|desayuno|cafe|helado|bar|cerveza)/.test(q)) {
     const listaRest = restColabs.length
-      ? `Tengo estos lugares aliados para recomendarte: ${restColabs.map((r) => r.nombre).join(", ")}. `
+      ? `Lugares aliados en la app: ${restColabs.map((r) => `${r.nombre} (${r.categoria})`).join(", ")}. `
       : "";
-    return `${pref}en Puerto Iguazú tenés opciones para todos los gustos: por la zona de Av. Brasil y Av. Córdoba (pleno centro) encontrás parrillas, pescados de río (como surubí o dorado), pastas y cervecerías artesanales. Si querés algo distinto, la Feirinha (Av. Victoria Aguirre y Brasil) es ideal para picar empanadas, quesos y picadas al aire libre. ${listaRest}Si querés que te recomiende un lugar puntual para ${personas} ${personas === 1 ? "persona" : "personas"} según tu presupuesto, escribile a Alan por WhatsApp.`;
+    return `${pref}en Puerto Iguazú tenés muy buenas zonas para comer: por **Av. Brasil y Av. Córdoba** (centro) hay parrillas, pescados de río (surubí y dorado), pastas y cervecerías artesanales. Para algo más descontracturado, la **Feirinha** (Av. Victoria Aguirre y Brasil) es ideal para empanadas, quesos, picadas y caipirinhas al aire libre. ${listaRest}Si querés una mesa o recomendación puntual para ${personas} ${personas === 1 ? "persona" : "personas"}, escribile a Alan por WhatsApp.`;
   }
 
-  if (/(centro|noche|salida|pasear|caminar|tomar algo|bar|feirinha)/.test(q)) {
-    return `${pref}para una salida tranquila por el centro de Puerto Iguazú te recomiendo arrancar al atardecer en el Hito Tres Fronteras (gratis, con vista a los dos ríos y show de aguas danzantes), después caminar por la Av. Victoria Aguirre y la Av. Brasil donde están los bares, heladerías, chocolaterías y la famosa Feirinha. También podés mirar el mapa del "Centro de Puerto Iguazú" en la pestaña Mapas para ubicarte fácil.`;
+  // 10. Salidas nocturnas / centro
+  if (/(centro|noche|salida|pasear|caminar|tomar algo|feirinha|costanera)/.test(q)) {
+    return `${pref}para una salida tranquila por el centro de Puerto Iguazú te recomiendo arrancar al atardecer en el **Hito Tres Fronteras** (gratis, vista a los dos ríos y show de aguas danzantes), después caminar por **Av. Victoria Aguirre y Av. Brasil** donde están los bares, heladerías, chocolaterías y la famosa Feirinha. Podés ubicarte fácil mirando "Centro de Puerto Iguazú" en la pestaña Mapas.`;
   }
 
-  if (/(lluvia|llueve|llover|tormenta|nublado|clima|tiempo|pronostico|segun el clima)/.test(q)) {
-    const recClima = consejoClimaInteligente(clima, dias, primerNombre, ctx.conChicos, ctx.conMayores);
+  // 11. Clima / lluvia
+  if (/(lluvia|llueve|llover|tormenta|nublado|clima|tiempo|pronostico|segun el clima|calor|frio)/.test(q)) {
+    const recClima = consejoClimaInteligente(clima, dias, primerNombre, conChicos, conMayores);
     if (recClima) return recClima;
-    return `${pref}si toca día de lluvia, ¡no se suspende el viaje! Te recomiendo opciones bajo techo o protegidas: Minas de Wanda (túneles y piedras semipreciosas), La Aripuca, Represa de Itaipú (visita en bus panorámico), el acuario AquaFoz, Dreamland (Museo de Cera) o tarde de compras en las galerías de Ciudad del Este.`;
+    const bajoTecho = ATRACTIVOS.filter((a) => (a.tags || []).some((t) => t.includes("lluvia"))).map((a) => a.nombre);
+    return `${pref}si toca día de lluvia, ¡no se suspende el viaje! Tenés estas opciones bajo techo o en bus: ${bajoTecho.join(", ")}, más AquaFoz y Dreamland en Foz.`;
   }
 
-  if (/(chico|nino|menor|familia|bebe|cochecito|hijo)/.test(q)) {
-    return `${pref}para disfrutar en familia con chicos, los favoritos son: Parque das Aves (caminan entre tucanes y guacamayos en senderos planos), AquaFoz (acuario gigante), Dreamland (Museo de Cera), GüiráOga (centro de rescate de animales) y La Aripuca. Además, tanto Cataratas Argentinas como Brasileñas son aptas para cochecito (evitando solo Gran Aventura / Macuco si son muy chiquitos).`;
+  // 12. Viaje con chicos / familia
+  if (/(chico|nino|menor|familia|bebe|hijo)/.test(q)) {
+    return `${pref}para disfrutar en familia con chicos, los favoritos son: **Parque das Aves** (caminan entre tucanes y guacamayos en senderos planos), **AquaFoz** (acuario gigante), **Dreamland** (Museo de Cera), **GüiráOga** (rescate de fauna) y **La Aripuca**. Además, Cataratas Argentinas y Brasileñas son aptas para cochecito.`;
   }
 
+  // 13. Documentos y frontera
   if (/(documento|dni|pasaporte|frontera|cruzar|aduana|migracion|autorizacion)/.test(q)) {
-    return `${pref}¡dato clave! Para cruzar a Brasil o Paraguay necesitás DNI físico vigente (Mercosur) o Pasaporte original en buen estado: NO aceptan fotos en el celu ni fotocopias. Si viajan menores sin ambos padres, es obligatorio llevar autorización de viaje legalizada. Tip: en el Puente Tancredo Neves conviene cruzar antes de las 08:00 hs o después de las 15:00 hs para evitar demoras.`;
+    return `${pref}¡dato clave! Para cruzar a Brasil o Paraguay necesitás **DNI físico vigente** (Mercosur) o **Pasaporte original** en buen estado: NO aceptan fotos en el celu ni fotocopias. Menores sin ambos padres necesitan autorización legalizada. Tip: en el Puente Tancredo Neves conviene cruzar antes de las 08:00 hs o después de las 15:00 hs para evitar demoras.`;
   }
 
-  if (/(pagar|pago|pix|efectivo|dolar|real|peso|tarjeta|cambio|moneda)/.test(q)) {
-    return `${pref}en Brasil aceptan Pix y tarjetas de débito/crédito en casi todos lados. En Argentina y Paraguay te conviene llevar algo de efectivo (pesos, reales o dólares billete azul en buen estado) para ferias, propinas y algunas boleterías. En la pestaña Destinos podés cambiar la moneda de referencia para calcular tus entradas.`;
+  // 14. Pagos, cambio y cotización
+  if (/(pagar|pago|pix|efectivo|dolar|real|peso|guarani|tarjeta|cambio|moneda|cotizacion)/.test(q)) {
+    return `${pref}en Brasil aceptan **Pix** y tarjetas casi en todos lados. En Argentina y Paraguay conviene llevar algo de efectivo (pesos, reales o dólares billete azul en buen estado) para ferias y boleterías. Cotización de referencia en la app: **1 USD = $${TASAS_CAMBIO.USD_ARS} ARS · R$ ${TASAS_CAMBIO.USD_BRL} BRL · ₲ ${TASAS_CAMBIO.USD_PYG} PYG**. En Destinos podés cambiar la moneda para ver todas las entradas convertidas.`;
   }
 
-  if (/(auto|vehiculo|movilidad|traslado|chofer|colectivo|remis|taxi)/.test(q)) {
+  // 15. Movilidad / traslados
+  if (/(auto|vehiculo|movilidad|traslado|chofer|colectivo|remis|taxi|transfer)/.test(q)) {
     return movilidad === "si"
       ? `${pref}como tenés vehículo propio podés moverte a tu ritmo, pero tené en cuenta que cruzar la frontera en auto particular a veces tiene filas largas en aduana y en Ciudad del Este el tránsito es intenso. Si algún día querés relajarte y evitar el estacionamiento o la aduana, podés pedirle traslado privado a Alan.`
       : `${pref}si no tenés movilidad propia, lo más cómodo y rendidor es coordinar traslados privados con chofer y guía: te pasan a buscar por tu hotel, optimizan los cruces de frontera y no perdés horas esperando colectivos. En Destinos armás tu carrito y lo enviás directo por WhatsApp para cotizar.`;
   }
 
+  // 16. Qué llevar a Cataratas
   if (/(llevar|mochila|ropa|calzado|repelente|piloto|cataratas)/.test(q)) {
     return `${pref}para Cataratas llevá: calzado cerrado y antideslizante, ropa liviana, piloto de lluvia (en Garganta del Diablo y Salto Floriano te mojás con el rocío), repelente de insectos, protector solar, gorra y botella de agua. Si hacés Gran Aventura o Macuco Safari, sumá una muda de ropa seca.`;
   }
 
-  if (/(hotel|hospedaje|alojamiento|dormir|ceibo)/.test(q)) {
-    return `${pref}en la pestaña Colaboradores → Hoteles tenés a nuestro aliado destacado: Complejo El Ceibo, rodeado de selva y con piscina, ideal para ${personas} ${personas === 1 ? "persona" : "personas"} (${dias} ${dias === 1 ? "día" : "días"}). Podés consultarles disponibilidad directo por WhatsApp desde ahí.`;
+  // 17. Hoteles / Colaboradores / Guías
+  if (/(hotel|hospedaje|alojamiento|dormir|ceibo|colaborador|guia)/.test(q)) {
+    const listaColab = COLABORADORES.map((c) => `• **${c.nombre}** (${c.categoria}): ${c.descripcion}`).join(" ");
+    return `${pref}en la pestaña **Colaboradores** tenés nuestros aliados verificados: ${listaColab} Podés escribirles directo por WhatsApp desde ahí.`;
   }
 
-  if (/(ciudad del este|paraguay|compras|electronica|perfume)/.test(q)) {
-    return `${pref}Ciudad del Este abre bien temprano (desde las 07:00 hs) y conviene ir por la mañana para aprovechar galerías de electrónica, perfumes e indumentaria. Se puede combinar perfecto con Saltos del Monday por la tarde. Llevá documento original y efectivo (dólares o guaraníes).`;
-  }
-
+  // 18. Aventura
   if (/(aventura|bici|kayak|aves|sunset|atardecer)/.test(q)) {
-    return `${pref}en la pestaña Destinos tenés el bloque "Turismo Aventura" con paseos privados a medida: bicicleta por la selva, kayak, bird watching y Sunset en la Selva. Tocá «Quiero saber más» en cualquiera de ellos para consultar disponibilidad según tu fecha.`;
+    return `${pref}en Destinos tenés el bloque **Turismo Aventura** con salidas privadas a medida: ${AVENTURA.map((v) => v.nombre).join(", ")}. Tocá «Quiero saber más» en cualquiera para consultar disponibilidad.`;
   }
 
-  if (/(reservar|sena|precio|entrada|boleteria|costo|cuanto sale)/.test(q)) {
-    return `${pref}armás tu itinerario día por día en la pestaña Destinos (recordá: 1 país por día) y tocás "Confirmar y Reservar por WhatsApp". La seña del 50% aplica solo a traslados y guías; las entradas a cada parque se pagan aparte en boletería o su web oficial.`;
+  // 19. Reservas / Seña
+  if (/(reservar|sena|confirmar|whatsapp)/.test(q)) {
+    return `${pref}armás tu itinerario día por día en la pestaña **Destinos** (1 país por día) y tocás "Confirmar y Reservar por WhatsApp". La seña del 50% aplica solo a traslados y guías; las entradas a cada parque se pagan aparte en boletería o su web oficial.`;
   }
 
-  return `${pref}¡buena pregunta! Para ese tema te puedo orientar sobre destinos, turismo accesible, clima, documentos, qué cenar, salidas por el centro o qué hacer con lluvia. Si necesitás una recomendación puntual para tu grupo (${personas} ${personas === 1 ? "persona" : "personas"}, ${dias} ${dias === 1 ? "día" : "días"}), tocá el botón de abajo y hablá directo con Alan por WhatsApp.`;
+  // 20. Fallback útil con ejemplos concretos
+  return `${pref}¡buena pregunta! Todavía no tengo ese dato exacto, pero podés preguntarme cosas como: "¿Cuánto sale Cataratas?", "¿Qué hacer en Brasil?", "¿Qué eventos hay esta semana?", "¿Qué me recomendás en ${dias} días?" o "¿Dónde cenar?". Si necesitás una recomendación a medida para tu grupo (${personas} ${personas === 1 ? "persona" : "personas"}), tocá el botón de abajo y hablá directo con Alan por WhatsApp.`;
 }
 
 // ---------- CLIMA EN VIVO (OPEN-METEO) ----------
@@ -2332,7 +2500,7 @@ export default function App() {
     paisAbierto ? `pais-${paisAbierto}` :
     carrito.length > 0 ? "carrito" : "inicio";
 
-  const ctxChat = { primerNombre, personas, dias, movilidad, clima, conChicos, conMayores };
+  const ctxChat = { primerNombre, personas, dias, movilidad, clima, conChicos, conMayores, divisa, carrito };
 
   return (
     <div
