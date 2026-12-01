@@ -176,6 +176,66 @@ const COLABORADORES = [
     instagram: "@complejoelceibo",
     servicios: ["Piscina", "Wi-Fi", "Estacionamiento", "Entorno natural"],
   },
+  {
+    id: "ejemplo-parrilla",
+    tipo: "restaurantes",
+    destacado: true,
+    nombre: "Parrilla La Selva (Ejemplo)",
+    categoria: "Gastronomía y Parrilla",
+    promo: "10% OFF en efectivo presentando el pase",
+    codigo: "IEX-PARRILLA",
+    logo: "",
+    logoRespaldo: "",
+    fotos: ["/fotos/portada.jpg", "/fotos/hito.jpg"],
+    descripcion:
+      "Ejemplo demostrativo para mostrar cómo luce un restaurante aliado: cortes a las brasas, pescados de río (surubí y dorado) y patio arbolado en el centro de Puerto Iguazú.",
+    ubicacion: "Zona Av. Brasil, Puerto Iguazú (Ejemplo)",
+    mapa: "Puerto Iguazú, Misiones, Argentina",
+    telefonoVisible: "+54 9 3757 00-0000",
+    whatsapp: "5493757000000",
+    instagram: "@iguazu.explora",
+    servicios: ["Parrilla argentina", "Pescados de río", "Opciones sin TACC", "Mesas al aire libre"],
+  },
+  {
+    id: "ejemplo-guia",
+    tipo: "guias",
+    destacado: false,
+    nombre: "Guía Marcos Duarte (Ejemplo)",
+    categoria: "Guía Habilitado Triple Frontera",
+    promo: "Asesoramiento previo de recorrido sin cargo",
+    codigo: "IEX-GUIA01",
+    logo: "",
+    logoRespaldo: "",
+    fotos: ["/fotos/cataratas-arg.jpg", "/fotos/san-ignacio.jpg"],
+    descripcion:
+      "Ejemplo demostrativo para guías independientes: recorridos privados por Cataratas Argentinas, Brasileñas, Ruinas de San Ignacio y Minas de Wanda en español, portugués o inglés.",
+    ubicacion: "Puerto Iguazú y Foz do Iguaçu (Ejemplo)",
+    mapa: "Parque Nacional Iguazú, Misiones, Argentina",
+    telefonoVisible: "+54 9 3757 00-0000",
+    whatsapp: "5493757000000",
+    instagram: "@iguazu.explora",
+    servicios: ["Guía habilitado APN", "ES / PT / EN", "Cataratas ARG & BRA", "Historia jesuítica"],
+  },
+  {
+    id: "ejemplo-actividad",
+    tipo: "actividades",
+    destacado: true,
+    nombre: "Selva Viva Kayak & Bici (Ejemplo)",
+    categoria: "Turismo Activo y Naturaleza",
+    promo: "Snack regional de bienvenida con tu pase",
+    codigo: "IEX-KAYAK",
+    logo: "",
+    logoRespaldo: "",
+    fotos: ["/fotos/aventura-kayak.jpg", "/fotos/aventura-bici.jpg"],
+    descripcion:
+      "Ejemplo demostrativo para prestadores de actividades: travesías guiadas en kayak por arroyos misioneros y salidas en bicicleta por senderos de selva con equipamiento completo.",
+    ubicacion: "Puerto Iguazú, Misiones (Ejemplo)",
+    mapa: "Puerto Iguazú, Misiones, Argentina",
+    telefonoVisible: "+54 9 3757 00-0000",
+    whatsapp: "5493757000000",
+    instagram: "@iguazu.explora",
+    servicios: ["Kayak guiado", "Bici en selva", "Equipamiento incluido", "Grupos reducidos"],
+  },
   // Sumar acá nuevos guías (tipo: "guias"), choferes (tipo: "choferes"), restaurantes (tipo: "restaurantes") y actividades (tipo: "actividades")
 ];
 
@@ -2735,6 +2795,18 @@ export default function App() {
         .colab-vacio .btn-whatsapp { max-width: 320px; margin: 0 auto; }
         .colab-promo { display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(251,191,36,.18); border: 1px solid #f59e0b; color: #fde68a; font-size: .8rem; font-weight: 700; }
         .colab-card { background: var(--papel); border-radius: 24px; overflow: hidden; margin-bottom: 24px; border-top: 8px solid #1f8a4c; }
+        .colab-card.destacado { position: relative; border: 2px solid #f59e0b; border-top: 7px solid #f59e0b; background: linear-gradient(165deg, #1b1812 0%, #141417 65%, #1c140f 100%); box-shadow: 0 0 0 1px rgba(245,158,11,.35), 0 14px 36px rgba(245,158,11,.18), 0 12px 32px rgba(0,0,0,.55); }
+        .app.claro .colab-card.destacado { background: linear-gradient(165deg, #faf6ee 0%, #ffffff 68%, #fff7ed 100%); border: 2px solid #d97706; border-top: 7px solid #d97706; box-shadow: 0 0 0 1px rgba(217,119,6,.25), 0 12px 30px rgba(180,83,9,.14); }
+        .colab-card.destacado .badge { background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #1c1917; font-weight: 800; letter-spacing: .04em; box-shadow: 0 2px 10px rgba(245,158,11,.35); }
+        .colab-card.destacado .colab-promo { background: linear-gradient(135deg, rgba(251,191,36,.24) 0%, rgba(180,83,9,.22) 100%); border: 1px solid rgba(251,191,36,.55); color: #fde68a; font-weight: 700; padding: 5px 12px; }
+        .app.claro .colab-card.destacado .colab-promo { background: #fef3c7; border-color: #d97706; color: #92400e; }
+        .colab-sello-dest { position: absolute; top: 14px; right: 14px; z-index: 4; width: 74px; height: 74px; border-radius: 50%; border: 2px dashed #ea580c; outline: 1.5px solid rgba(251,191,36,.55); outline-offset: 3px; background: rgba(24,18,14,.84); color: #fdba74; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: .56rem; font-weight: 800; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase; transform: rotate(-10deg); pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+        .app.claro .colab-sello-dest { background: rgba(250,246,238,.94); color: #9a3412; border-color: #9a3412; outline-color: rgba(217,119,6,.55); }
+        .colab-helecho-deco { position: absolute; bottom: -6px; right: -6px; width: 112px; height: 112px; pointer-events: none; z-index: 1; opacity: .24; }
+        .colab-card.destacado .colab-cuerpo { position: relative; z-index: 2; }
+        .bento-mini-card { border: 1.5px solid rgba(245,158,11,.55); box-shadow: 0 4px 14px rgba(245,158,11,.12); }
+        .bento-mini-dest { display: inline-block; font-size: .68rem; font-weight: 800; color: #fbbf24; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
+        .app.claro .bento-mini-dest { color: #b45309; }
         .colab-cab { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 24px 24px 18px; }
         .colab-cab > *:not(.colab-cab-fondo) { position: relative; z-index: 2; }
         .colab-cab-fondo { position: absolute; top: 0; right: 0; bottom: 0; width: min(74%, 420px); pointer-events: none; z-index: 1; overflow: hidden; }
@@ -3972,13 +4044,14 @@ export default function App() {
                   <div key={`dest-${d.id}`} className="bento-mini-card">
                     <Foto className="bento-mini-foto" src={d.fotos[0]} alt={d.nombre} />
                     <div className="bento-mini-info">
+                      <span className="bento-mini-dest">★ Aliado destacado</span>
                       <strong>{d.nombre}</strong>
                       <div className="bento-mini-btns">
                         <a
                           className="bento-mini-wa"
                           target="_blank"
                           rel="noopener noreferrer"
-                          href={`https://wa.me/${d.whatsapp}?text=${encodeURIComponent(`Hola!${primerNombre ? ` Soy ${primerNombre},` : ""} los contacto desde la web de ${GUIA.nombre}. Quiero consultar disponibilidad en ${d.nombre} para ${personas} ${personas === 1 ? "persona" : "personas"} (${dias} ${dias === 1 ? "día" : "días"}).`)}`}
+                          href={`https://wa.me/${d.whatsapp}?text=${encodeURIComponent(`Hola!${primerNombre ? ` Soy ${primerNombre},` : ""} los contacto desde Iguazú Explora (${GUIA.nombre}). Código de referencia: ${codigoReferidoColab(d)}. Quiero consultar disponibilidad en ${d.nombre} para ${personas} ${personas === 1 ? "persona" : "personas"} (${dias} ${dias === 1 ? "día" : "días"}).${d.promo ? ` Vi el beneficio: ${d.promo}.` : ""}`)}`}
                         >
                           💬 WhatsApp
                         </a>
@@ -4029,7 +4102,21 @@ export default function App() {
                 </div>
               ) : (
                 colabsDeCategoria.map((c) => (
-                  <article key={c.id} className="colab-card">
+                  <article key={c.id} className={`colab-card ${c.destacado ? "destacado" : ""}`}>
+                    {c.destacado && (
+                      <>
+                        <div className="colab-sello-dest" aria-hidden="true">
+                          <span>Destacado</span>
+                          <span>· Iguazú ·</span>
+                          <span>Explora</span>
+                        </div>
+                        <svg className="colab-helecho-deco" viewBox="0 0 120 120" aria-hidden="true">
+                          <path d="M115,115 C75,95 48,64 38,22 C68,38 96,72 115,115 Z" fill="#10b981" />
+                          <path d="M115,115 C88,108 64,96 42,74 C72,76 96,92 115,115 Z" fill="#059669" />
+                          <path d="M115,115 C106,82 96,54 78,32 C98,52 110,82 115,115 Z" fill="#d97706" opacity="0.65" />
+                        </svg>
+                      </>
+                    )}
                     <div className="colab-cab">
                       {(colabFotoActiva[c.id] || c.fotos?.[0]) && (
                         <div className="colab-cab-fondo" aria-hidden="true">
@@ -4046,7 +4133,7 @@ export default function App() {
                           fallback={<span className="medallon-ini">{c.nombre.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>} />
                       </div>
                       <div>
-                        {c.destacado && <span className="badge">Aliado destacado</span>}
+                        {c.destacado && <span className="badge">★ Aliado destacado</span>}
                         <h2>{c.nombre}</h2>
                         <span className="cat">{c.categoria}</span>
                         {c.promo && <div className="colab-promo">🎁 {c.promo}</div>}
