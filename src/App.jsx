@@ -364,7 +364,8 @@ const AGENDA_CULTURAL = [
   },
 ];
 
-const POLITICA_SENA = "El 50% de seña previa corresponde exclusivamente a los servicios de traslados y guías para confirmar tu reserva (el 50% restante se abona en persona al encontrarse en destino).";
+const POLITICA_SENA = "La reserva de traslados privados se confirma con una seña del 10% (el 90% restante se abona directamente al chofer al iniciar el viaje).";
+const POLITICA_SENA_OPCION_B = "Los traslados privados se coordinan y abonan directamente con tu chofer aliado al iniciar el servicio.";
 const POLITICA_ENTRADAS = "Importante: Los tickets/entradas a cada parque o atractivo NO están incluidos en el traslado y se abonan directamente en la boletería de cada lugar (o en su web oficial).";
 const HORAS_POR_DIA = 8;
 const HORAS_CON_COMBOS = 10;
@@ -651,7 +652,7 @@ function responderTangara(pregunta, ctx) {
       const oficial = textoOficial(item.entrada);
       const valor = textoEntrada(item.entrada, divisa);
       const dur = item.duracion || (item.horas ? `${item.horas} hs aprox.` : "");
-      return `${pref}la entrada de **${item.nombre}** (${item.pais}) está en **${valor}**${oficial ? ` (${oficial})` : ""}. ${item.horario ? `Horario: ${item.horario}${dur ? ` (${dur})` : ""}. ` : ""}La entrada se abona aparte en boletería o web oficial; la seña del 50% aplica solo a traslados y guías.`;
+      return `${pref}la entrada de **${item.nombre}** (${item.pais}) está en **${valor}**${oficial ? ` (${oficial})` : ""}. ${item.horario ? `Horario: ${item.horario}${dur ? ` (${dur})` : ""}. ` : ""}La entrada se abona aparte en boletería o web oficial; los traslados privados se cotizan por vehículo según el recorrido.`;
     }
     if (pideHorario) {
       const dur = item.duracion || (item.horas ? `${item.horas} hs aprox.` : "a medida");
@@ -793,7 +794,7 @@ function responderTangara(pregunta, ctx) {
 
   // 19. Reservas / Seña
   if (/(reservar|sena|confirmar|whatsapp)/.test(q)) {
-    return `${pref}armás tu itinerario día por día en la pestaña **Destinos** (1 país por día) y tocás "Confirmar y Reservar por WhatsApp". La seña del 50% aplica solo a traslados y guías; las entradas a cada parque se pagan aparte en boletería o su web oficial.`;
+    return `${pref}armás tu itinerario día por día en la pestaña **Destinos** (1 país por día) y tocás "Confirmar y Reservar por WhatsApp". Las entradas a cada parque se pagan aparte en boletería o su web oficial, y al escribir por WhatsApp te pasamos el presupuesto exacto de los traslados privados.`;
   }
 
   // 20. Fallback útil con ejemplos concretos
@@ -2454,8 +2455,10 @@ export default function App() {
     `- Días de estadía: ${dias}\n- Cantidad de personas: ${personas}${grupoExtras ? ` (${grupoExtras})` : ""}\n` +
     `- Movilidad: ${movilidad === "si" ? "Tengo vehículo propio" : "No tengo, necesito traslado / chofer"}\n` +
     `- Alojamiento: ${hotel.trim() || "A confirmar"}\n\n*Itinerario*\n${detalle}\n\n` +
-    `Total: ${horasTotales} hs de paseo.\n\n*Condiciones de reserva*\n- ${POLITICA_SENA}\n- ${POLITICA_ENTRADAS}\n\n` +
-    `Quedo a la espera de los datos para abonar el 50% de seña de traslados y guías y confirmar la reserva. ¡Gracias!`;
+    `Total: ${horasTotales} hs de paseo.\n\n*Condiciones de reserva*\n- ${choferAsignado?.modalidad === "B" ? POLITICA_SENA_OPCION_B : POLITICA_SENA}\n- ${POLITICA_ENTRADAS}\n\n` +
+    (choferAsignado?.modalidad === "B"
+      ? `Quedo a la espera del presupuesto y disponibilidad para coordinar los traslados. ¡Gracias!`
+      : `Quedo a la espera del presupuesto y los datos para confirmar la reserva (10% de seña). ¡Gracias!`);
   const mensajeConsulta = `Hola ${GUIA.nombre}, quiero consultar por excursiones en las Tres Fronteras.`;
   const linkWhatsApp = armarLinkWhatsAppGuia(carrito.length ? mensajeReserva : mensajeConsulta, choferAsignado);
 
@@ -2602,7 +2605,7 @@ export default function App() {
       return consejoClimaInteligente(clima, dias, primerNombre, conChicos, conMayores);
     }
     if (carrito.length > 0) {
-      return `¡Vas bárbaro${primerNombre ? `, ${primerNombre}` : ""}! Ya armaste ${carrito.length} actividad(es). Recordá que la seña del 50% es solo por traslados y guías; entradas en boletería.`;
+      return `¡Vas bárbaro${primerNombre ? `, ${primerNombre}` : ""}! Ya armaste ${carrito.length} actividad(es). Recordá que los traslados privados se cotizan por vehículo y las entradas a parques se abonan aparte en boletería.`;
     }
     return dias <= 3
       ? `${hola}Completá tus datos abajo y para ${dias} días te sugiero empezar abriendo Argentina o cargar un plan sugerido en 1 clic.`
@@ -3980,7 +3983,7 @@ export default function App() {
 
                   <div className="condiciones">
                     <strong>Condiciones de Reserva</strong>
-                    <p>{POLITICA_SENA}</p>
+                    <p>{choferAsignado?.modalidad === "B" ? POLITICA_SENA_OPCION_B : POLITICA_SENA}</p>
                     <p className="importante">{POLITICA_ENTRADAS}</p>
                   </div>
 
