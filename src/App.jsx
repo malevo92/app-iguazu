@@ -142,6 +142,62 @@ const GUIA = {
   horarios: "Atención todos los días de 07:00 a 22:00 hs",
 };
 
+// ---------- CHOFERES ALIADOS (QR PERSONALIZADO POR MÓVIL) ----------
+const CHOFER_STORAGE_KEY = "iguazu_explora_chofer_v1";
+const CHOFER_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 días de estadía
+
+const CHOFERES_ALIADOS = {
+  "miguel-m01": {
+    codigo: "miguel-m01",
+    nombre: "Miguel Ángel Redlich",
+    movil: "Móvil 01",
+    vehiculo: "Nissan Versa",
+    patente: "AH904UB",
+    whatsapp: "5493757329671",
+    modalidad: "A", // "A" = 10% comisión (consulta llega a Alan con etiqueta del chofer) | "B" = abono mensual (va directo al chofer)
+  },
+};
+
+function obtenerChoferAsignado() {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramCodigo = (params.get("chofer") || "").trim().toLowerCase();
+    if (paramCodigo && CHOFERES_ALIADOS[paramCodigo]) {
+      window.localStorage.setItem(
+        CHOFER_STORAGE_KEY,
+        JSON.stringify({ codigo: paramCodigo, expira: Date.now() + CHOFER_TTL_MS })
+      );
+      return CHOFERES_ALIADOS[paramCodigo];
+    }
+    const guardado = window.localStorage.getItem(CHOFER_STORAGE_KEY);
+    if (guardado) {
+      const parsed = JSON.parse(guardado);
+      if (parsed?.codigo && CHOFERES_ALIADOS[parsed.codigo] && (!parsed.expira || Date.now() < parsed.expira)) {
+        return CHOFERES_ALIADOS[parsed.codigo];
+      }
+      window.localStorage.removeItem(CHOFER_STORAGE_KEY);
+    }
+  } catch (e) {}
+  return null;
+}
+
+function armarLinkWhatsAppGuia(textoBase, choferParam) {
+  const chofer = choferParam || obtenerChoferAsignado();
+  if (chofer && chofer.modalidad === "B") {
+    const primerNombreChofer = chofer.nombre.split(" ")[0];
+    const textoDirecto = textoBase
+      .replace(/¡?Hola Alan!/g, `¡Hola ${primerNombreChofer}!`)
+      .replace(GUIA.nombre, chofer.nombre);
+    return `https://wa.me/${chofer.whatsapp}?text=${encodeURIComponent(textoDirecto)}`;
+  }
+  if (chofer && chofer.modalidad === "A") {
+    const etiqueta = `\n\n🚕 Chofer asignado: ${chofer.nombre} (${chofer.movil} · ${chofer.vehiculo} · ${chofer.patente}) [QR: ${chofer.codigo}]`;
+    return `https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(textoBase + etiqueta)}`;
+  }
+  return `https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(textoBase)}`;
+}
+
 // ---------- COLABORADORES DIVIDIDOS EN 5 SECCIONES (ESTILO BENTO GRID) ----------
 const CATEGORIAS_COLAB = [
   { id: "hoteles", icono: "🏨", titulo: "Hoteles y Hospedajes", preguntaBtn: "🏨 Hospedaje", foto: "/colaboradores/el-ceibo-1.jpg", grande: true },
@@ -1340,7 +1396,7 @@ function ChatTangara({ abierto, onCerrar, ctx, sonar }) {
           className="chat-wa"
           target="_blank"
           rel="noopener noreferrer"
-          href={`https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(`¡Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Vengo del chat de Capitán Tangará en App Iguazú y quería consultarte:`)}`}
+          href={armarLinkWhatsAppGuia(`¡Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Vengo del chat de Capitán Tangará en App Iguazú y quería consultarte:`)}
         >
           💬 Hablar directo con Alan por WhatsApp
         </a>
@@ -2017,6 +2073,7 @@ function BarraInferior({ pestana, onNavegar, cantidadCarrito, modoClaro }) {
 }
 
 export default function App() {
+  const [choferAsignado] = useState(() => obtenerChoferAsignado());
   const guardado = useRef(cargarGuardado()).current;
 
   // ---------- ESTADO ----------
@@ -2400,7 +2457,7 @@ export default function App() {
     `Total: ${horasTotales} hs de paseo.\n\n*Condiciones de reserva*\n- ${POLITICA_SENA}\n- ${POLITICA_ENTRADAS}\n\n` +
     `Quedo a la espera de los datos para abonar el 50% de seña de traslados y guías y confirmar la reserva. ¡Gracias!`;
   const mensajeConsulta = `Hola ${GUIA.nombre}, quiero consultar por excursiones en las Tres Fronteras.`;
-  const linkWhatsApp = `https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(carrito.length ? mensajeReserva : mensajeConsulta)}`;
+  const linkWhatsApp = armarLinkWhatsAppGuia(carrito.length ? mensajeReserva : mensajeConsulta, choferAsignado);
 
   const confirmarReserva = (e) => {
     if (nombre) return;
@@ -3416,6 +3473,12 @@ export default function App() {
             </button>
           </div>
           <h1 className="titulo-typo-interna">IGUAZÚ EXPLORA</h1>
+          {choferAsignado && (
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, padding: "5px 12px", borderRadius: 999, background: "rgba(18,55,42,0.10)", border: "1px solid rgba(18,55,42,0.22)", color: "#12372A", fontSize: 12, fontWeight: 700 }}>
+              <span>🚕</span>
+              <span>Tu chofer aliado: {choferAsignado.nombre} · {choferAsignado.movil}</span>
+            </div>
+          )}
           <p className="subtitulo">{t.subtitulo}</p>
         </header>
 
@@ -3840,7 +3903,7 @@ export default function App() {
                           `\n- Movilidad: ${movilidad === "si" ? "Tengo vehículo propio" : "No tengo, necesito traslado / chofer"}` +
                           (hotel.trim() ? `\n- Alojamiento: ${hotel.trim()}` : "") +
                           (carrito.length > 0 ? `\n\n*Mi itinerario actual en el carrito*\n${detalle}\n(Total actual: ${horasTotales} hs)` : "");
-                        const linkAv = `https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(textoConsultaAv)}`;
+                        const linkAv = armarLinkWhatsAppGuia(textoConsultaAv, choferAsignado);
                         return (
                           <div key={av.id} className={`act ${abierta ? "abierta" : ""}`}>
                             <BarraResumen foto={av.foto} nombre={av.nombre} meta="Tour privado a medida · Consultar disponibilidad"
@@ -4095,7 +4158,7 @@ export default function App() {
                     className="btn-whatsapp"
                     target="_blank"
                     rel="noopener noreferrer"
-                    href={`https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Estoy viendo la sección de ${CATEGORIAS_COLAB.find((c) => c.id === colabCat)?.titulo || "Colaboradores"} en App Iguazú y quería pedirte recomendaciones para ${personas} ${personas === 1 ? "persona" : "personas"} (${dias} ${dias === 1 ? "día" : "días"}).`)}`}
+                    href={armarLinkWhatsAppGuia(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Estoy viendo la sección de ${CATEGORIAS_COLAB.find((c) => c.id === colabCat)?.titulo || "Colaboradores"} en App Iguazú y quería pedirte recomendaciones para ${personas} ${personas === 1 ? "persona" : "personas"} (${dias} ${dias === 1 ? "día" : "días"}).`, choferAsignado)}
                   >
                     Consultar recomendaciones por WhatsApp
                   </a>
@@ -4224,7 +4287,7 @@ export default function App() {
                       className="btn-whatsapp"
                       target="_blank"
                       rel="noopener noreferrer"
-                      href={`https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Quería consultar qué eventos o ferias hay esta semana en Puerto Iguazú (o enviar un evento para la Agenda Cultural).`)}`}
+                      href={armarLinkWhatsAppGuia(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Quería consultar qué eventos o ferias hay esta semana en Puerto Iguazú (o enviar un evento para la Agenda Cultural).`, choferAsignado)}
                     >
                       Consultar agenda de esta semana por WhatsApp
                     </a>
@@ -4263,7 +4326,7 @@ export default function App() {
                             className="btn-whatsapp"
                             target="_blank"
                             rel="noopener noreferrer"
-                            href={`https://wa.me/${GUIA.whatsapp}?text=${encodeURIComponent(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Quería consultar por el evento "${ev.titulo}" de la Agenda Cultural.`)}`}
+                            href={armarLinkWhatsAppGuia(`Hola Alan!${primerNombre ? ` Soy ${primerNombre}.` : ""} Quería consultar por el evento "${ev.titulo}" de la Agenda Cultural.`, choferAsignado)}
                           >
                             Consultar
                           </a>
